@@ -11,6 +11,8 @@ type `scanner`, NVS namespace `scannermc`, partition profile
 `tlora-dual-1280`. Dashboard at http://meshtoy.local (192.168.0.218 on
 Chad's LAN), settings behind the 4-digit code (default 1234).
 
+**Get the board:** [T-LoRa Dual at LilyGO](https://www.lilygo.cc/3cbm9h) — *affiliate link: buying through it supports this project at no extra cost to you.*
+
 ## Scanning
 
 Each radio has its own checklist of profiles to scan (Settings card,
@@ -57,3 +59,4 @@ station's, then the MT station's), /flash page (§6.8), meshtoy.local.
 - `meshcore-scanner-v0.1.1.bin` — factory image for the web flasher
   (1,343,184 B; SHA-256 194fb3206ec5622f33daf2a5a9784d09f5be39e43dfc9ba25d9534c48af7937d)
 - `firmware/` — the PlatformIO project (single src/main.cpp)
+
