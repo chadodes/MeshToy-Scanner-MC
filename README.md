@@ -13,6 +13,8 @@ Chad's LAN), settings behind the 4-digit code (default 1234).
 
 **Get the board:** [T-LoRa Dual at LilyGO](https://www.lilygo.cc/3cbm9h) — *affiliate link: buying through it supports this project at no extra cost to you.*
 
+**Board docs:** [LilyGO T-LoRa Dual wiki](https://wiki.lilygo.cc/products/t-lora-series/t-lora-dual/) — official pinout, specs, and schematic.
+
 ## Scanning
 
 Each radio has its own checklist of profiles to scan (Settings card,
