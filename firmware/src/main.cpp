@@ -31,6 +31,13 @@
   1234). Serial: 1/2/b listen toggles, s stats, c clear
   seen-table, w WiFi setup (scan-and-pick) plus Improv
   Wi-Fi serial provisioning, h help.
+
+  Rev 0.1.5: new Wi-Fi credentials (Improv or 'w') are tried
+  first and saved (own NVS + meshtoy escrow) only after a
+  successful connect; on failure the previous credentials are
+  restored and reconnected, nothing bad persisted (first boot:
+  nothing persisted). Mirrors the Meshtastic station 0.12.7
+  Improv behaviour, extended to 'w'.
 */
 
 #include <Arduino.h>
@@ -49,7 +56,7 @@
 #include <SHA256.h>
 #include <AES.h>
 
-#define FW_REV "0.1.4"
+#define FW_REV "0.1.5"
 
 // ---- Pins ---------------------------------------------------------------
 #define LORA_SCK 25
@@ -273,6 +280,12 @@ static String wifiSsid, wifiPass;
 static String settingsPin = "1234";
 static bool wifiUp = false;
 static uint32_t lastWifiTryMs = 0;
+// Credential trial (0.1.5): wifiSsid/wifiPass hold unproven creds
+// while improvProvisioning; wifiOld* is the restore point (RAM
+// only). Nothing persists until improvService() sees a connect.
+static bool improvProvisioning = false; // trial running (Improv/'w')
+static bool trialImprov = false;        // trial came from Improv RPC
+static String wifiOldSsid, wifiOldPass;
 static bool timeValid = false;
 
 // Scanner settings: per-radio profile masks (bit i = kProfiles[i]),
@@ -295,8 +308,10 @@ static void saveSettings()
 {
   Preferences prefs;
   prefs.begin("scannermc", false);
-  prefs.putString("ssid", wifiSsid);
-  prefs.putString("pass", wifiPass);
+  // During a trial, other settings saves must not leak the
+  // unproven creds into NVS: write the restore point instead.
+  prefs.putString("ssid", improvProvisioning ? wifiOldSsid : wifiSsid);
+  prefs.putString("pass", improvProvisioning ? wifiOldPass : wifiPass);
   prefs.putString("setpin", settingsPin);
   prefs.putUInt("mask1w", scanMask[0]);
   prefs.putUInt("mask2w", scanMask[1]);
@@ -643,7 +658,8 @@ static void wifiService()
         startWeb();
         webStarted = true;
       }
-      escrowMirrorOnce();
+      if (!improvProvisioning) // never mirror unproven trial creds
+        escrowMirrorOnce();
     }
     if (!timeValid && time(nullptr) > 1700000000) {
       timeValid = true;
@@ -736,7 +752,6 @@ static void wifiScanCollect()
 // Hand-rolled per https://www.improv-wifi.com/serial/ (no library).
 // Parser + RPC handlers are below printHelp(); these flags are up
 // here because the 'w' prompt and setup() touch them too.
-static bool improvProvisioning = false;
 static uint32_t improvProvStartMs = 0;
 static bool improvBootPending = false;
 static uint32_t improvBootDeadlineMs = 0;
@@ -752,11 +767,30 @@ static String promptLine;
 static String npSsid;
 static char promptSwallow = 0; // paired terminator char to ignore
 
+// Start trying new creds (RAM only). A retry mid-trial keeps the
+// true restore point. Caller sends Improv state 0x03 first if needed.
+static void wifiTrialStart(const String &ssid, const String &pass,
+                           bool fromImprov)
+{
+  if (!improvProvisioning) {
+    wifiOldSsid = wifiSsid;
+    wifiOldPass = wifiPass;
+  }
+  wifiSsid = ssid;
+  wifiPass = pass;
+  improvProvisioning = true;
+  improvBootPending = false; // trial verdict announces the state
+  trialImprov = fromImprov;
+  improvProvStartMs = millis();
+  WiFi.disconnect();
+  wifiUp = false;
+  lastWifiTryMs = millis() - 21000; // wifiService connects at once
+}
+
 static void wifiPromptStart()
 {
   if (improvProvisioning) {
-    Serial.println(F("Improv provisioning in progress - try 'w' again "
-                     "shortly"));
+    Serial.println(F("Wi-Fi setup in progress - try 'w' again shortly"));
     return;
   }
   Serial.println(F("\nScanning for WiFi networks..."));
@@ -849,19 +883,14 @@ static void wifiPromptChar(char ch)
     Serial.print(F("Password: "));
     return;
   }
-  wifiSsid = npSsid;
-  wifiPass = promptLine;
+  String pass = promptLine;
   promptLine = "";
   wifiPrompt = 0;
   promptSwallow = 0;
-  improvProvisioning = false; // serial setup supersedes any Improv attempt
-  saveSettings();
-  escrowWrite(wifiSsid, wifiPass);
-  Serial.print(F("Saved. Connecting to "));
-  Serial.println(wifiSsid);
-  WiFi.disconnect();
-  wifiUp = false;
-  lastWifiTryMs = millis() - 21000; // retry immediately
+  Serial.print(F("Trying "));
+  Serial.print(npSsid);
+  Serial.println(F(" - saved only if it connects"));
+  wifiTrialStart(npSsid, pass, false);
 }
 
 static void printHelp()
@@ -978,17 +1007,11 @@ static void improvHandleRpc(uint8_t cmd, const uint8_t *data, uint8_t len)
     wifiPrompt = 0; // provisioning supersedes a half-typed 'w' prompt
     promptSwallow = 0;
     improvSendState(0x03); // provisioning, before the connect attempt
-    wifiSsid = ssid;
-    wifiPass = pass;
-    saveSettings();
-    escrowWrite(wifiSsid, wifiPass);
     Serial.print(F("Improv: provisioning WiFi, SSID "));
-    Serial.println(wifiSsid); // SSID only, never the password
-    WiFi.disconnect();
-    wifiUp = false;
-    lastWifiTryMs = millis() - 21000; // wifiService connects next loop
-    improvProvisioning = true;
-    improvProvStartMs = millis();
+    Serial.println(ssid); // SSID only, never the password
+    // Tried first, saved only after a successful connect
+    // (improvService decides; failure restores previous creds).
+    wifiTrialStart(ssid, pass, true);
     return;
   }
   case 0x02: // request current state
@@ -1109,9 +1132,10 @@ static void improvFeed(uint8_t b)
 // Provisioning is bounded: success needs the new SSID connected
 // (after a grace period so a not-yet-dropped old connection cannot
 // fake it); failure at 25 s, or sooner on a definitive auth/no-SSID
-// status. Saved credentials stay saved either way (same as 'w'):
-// wifiService keeps retrying, and a later request-current-state
-// reports provisioned once it connects.
+// status. Creds are saved (NVS + escrow) only on success; on
+// failure the previous creds are restored and reconnected, with
+// NVS and the escrow untouched. 'w' trials share this verdict;
+// only Improv-sourced trials send Improv error/state packets.
 static void improvService()
 {
   if (improvLen && millis() - improvLastMs > 1000)
@@ -1129,17 +1153,35 @@ static void improvService()
     uint32_t elapsed = millis() - improvProvStartMs;
     wl_status_t st = WiFi.status();
     if (elapsed > 1500 && st == WL_CONNECTED && WiFi.SSID() == wifiSsid) {
-      improvProvisioning = false;
-      improvSendState(0x04); // provisioned
-      improvSendUrlResult();
-      Serial.println(F("Improv: WiFi provisioned"));
+      improvProvisioning = false; // proven: now it may persist
+      wifiOldSsid = "";
+      wifiOldPass = "";
+      saveSettings();
+      escrowWrite(wifiSsid, wifiPass);
+      if (trialImprov) {
+        improvSendState(0x04); // provisioned
+        improvSendUrlResult();
+      }
+      Serial.print(F("Wi-Fi saved: "));
+      Serial.println(wifiSsid);
     } else if (elapsed > 25000 ||
                (elapsed > 10000 &&
                 (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL))) {
       improvProvisioning = false;
-      improvSendError(0x03); // unable to connect
-      improvSendState(0x02); // ready to retry
-      Serial.println(F("Improv: WiFi connect failed - ready to retry"));
+      wifiSsid = wifiOldSsid; // restore; NVS + escrow were untouched
+      wifiPass = wifiOldPass;
+      wifiOldSsid = "";
+      wifiOldPass = "";
+      WiFi.disconnect();
+      wifiUp = false;
+      if (wifiSsid.length())
+        lastWifiTryMs = millis() - 21000; // back on previous network
+      if (trialImprov) {
+        improvSendError(0x03); // unable to connect
+        improvSendState(0x02); // ready to retry
+      }
+      Serial.println(F("Wi-Fi connect failed - previous credentials "
+                       "restored, nothing saved"));
     }
   }
 }
@@ -2140,7 +2182,7 @@ static void restoreBootToRunning()
 // partner's slot is healed from the store.
 static bool scanFileFor(File &f, const String &prefix, String &revOut);
 static const char kProtoMarker[] =
-    "meshtoy:meshcore-scanner rev:0.1.4";
+    "meshtoy:meshcore-scanner rev:0.1.5";
 static const char kPartnerPrefix[] = "multipass-proto:meshtastic rev:";
 #define PARTNER_FILE "/partner.bin"
 #define PARTNER_TMP "/partner.tmp"
