@@ -49,7 +49,7 @@
 #include <SHA256.h>
 #include <AES.h>
 
-#define FW_REV "0.1.3"
+#define FW_REV "0.1.4"
 
 // ---- Pins ---------------------------------------------------------------
 #define LORA_SCK 25
@@ -2140,7 +2140,7 @@ static void restoreBootToRunning()
 // partner's slot is healed from the store.
 static bool scanFileFor(File &f, const String &prefix, String &revOut);
 static const char kProtoMarker[] =
-    "meshtoy:meshcore-scanner rev:0.1.3";
+    "meshtoy:meshcore-scanner rev:0.1.4";
 static const char kPartnerPrefix[] = "multipass-proto:meshtastic rev:";
 #define PARTNER_FILE "/partner.bin"
 #define PARTNER_TMP "/partner.tmp"
@@ -3138,7 +3138,7 @@ footer a{color:var(--cyan)}
 </section>
 <section class="card termcard">
 <div class="cardhead"><h2><span class="dot"></span>Live Traffic</h2><span class="freq" style="font-size:.78rem;letter-spacing:.16em">ADVERTS + PUBLIC CHANNEL, DECODED</span><button id="chimbtn" class="btn ghost" style="padding:5px 12px;font-size:.78rem">CHIME: OFF</button></div>
-<div id="term"><div id="tlines"></div><div class="line"><span style="color:#2E9E57">meshcore-scanner@tlora-dual:~$</span> <span class="cursor"></span></div></div>
+<div id="term"><div id="tlines" class="line"></div><div class="line"><span style="color:#2E9E57">meshcore-scanner@tlora-dual:~$</span> <span class="cursor"></span></div></div>
 <div id="termgrip" title="Drag to resize the terminal"><span></span></div>
 </section>
 <section class="card termcard">
