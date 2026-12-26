@@ -1,6 +1,6 @@
 # MeshCore Scanner — a MeshToys toy
 
-**Rev 0.1.5** · Toy id `meshcore-scanner` · Marker `meshtoy:meshcore-scanner rev:0.1.5`
+**Rev 0.1.6** · Toy id `meshcore-scanner` · Marker `meshtoy:meshcore-scanner rev:0.1.6`
 
 A **receive-only** MeshCore scanning listener for the LilyGO
 T-LoRa Dual (ESP32-PICO-D4 + two LR1121 radios), forked from
@@ -31,12 +31,12 @@ Firmware project: [firmware/](firmware/) (PlatformIO, `pio run`).
 
 | File | What |
 |---|---|
-| `meshcore-scanner-v0.1.5-app.bin` | App image (1,285,280 B) — OTA / /flash / marketplace installs |
-| `meshcore-scanner-v0.1.5.bin` | Factory image (1,350,816 B) — serial first install / recovery, web flasher |
+| `meshcore-scanner-v0.1.6-app.bin` | App image (1,285,360 B) — OTA / /flash / marketplace installs |
+| `meshcore-scanner-v0.1.6.bin` | Factory image (1,350,896 B) — serial first install / recovery, web flasher |
 
 SHA-256:
-- app: `6be94e176907943ce8a2db4d79600cf22c1999e3f8408794d3d47d05f10564cf`
-- factory: `af9c83dfcb4b7c430d91ffe767edfc0cbb1c49e9f713ec2cdba98bd738671ec9`
+- app: `35a2272822ed8761c3f6951cd510e5e174b05d3e72aa5e79ac30a827fc5ce7f7`
+- factory: `102dd9d68182d6d1a5e1e7ab4c7fe859abeaa64989a788ee2bb99571194ede92`
 
 Partition profile `tlora-dual-1280` — identical to the Multipass
 stations, so the MeshToys switcher works across all of them.
@@ -201,6 +201,10 @@ Deliberately not included: transmitting of any kind (no adverts,
 no repeating, no identity), private-channel decode,
 MQTT/Home Assistant. For Meshtastic traffic there is a sibling
 toy, the Meshtastic Scanner.
+
+## Changes in 0.1.6
+
+- Enter submits the PIN unlock in the dashboard.
 
 ## Changes in 0.1.5
 

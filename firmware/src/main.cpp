@@ -56,7 +56,7 @@
 #include <SHA256.h>
 #include <AES.h>
 
-#define FW_REV "0.1.5"
+#define FW_REV "0.1.6"
 
 // ---- Pins ---------------------------------------------------------------
 #define LORA_SCK 25
@@ -2182,7 +2182,7 @@ static void restoreBootToRunning()
 // partner's slot is healed from the store.
 static bool scanFileFor(File &f, const String &prefix, String &revOut);
 static const char kProtoMarker[] =
-    "meshtoy:meshcore-scanner rev:0.1.5";
+    "meshtoy:meshcore-scanner rev:0.1.6";
 static const char kPartnerPrefix[] = "multipass-proto:meshtastic rev:";
 #define PARTNER_FILE "/partner.bin"
 #define PARTNER_TMP "/partner.tmp"
@@ -3400,6 +3400,7 @@ $("unlockbtn").onclick=function(){
     $("lockmsg").textContent=j.ok?"Unlocked.":(j.error||"wrong code"); if(j.ok) poll();
   });
 };
+$("pin").onkeydown=function(e){ if(e.key==="Enter") $("unlockbtn").click(); };
 $("lockbtn").onclick=function(){ document.cookie="mpauth=; Max-Age=0; Path=/"; poll(); };
 $("savebtn").onclick=function(){
   var m=function(n){ var v=0; lastJson.settings.profiles.forEach(function(pr,i){ var e=$("cb"+n+"_"+i); if(e&&e.checked) v|=(1<<i); }); return v; };
